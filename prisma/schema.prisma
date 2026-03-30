@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── ENUMS ───────────────────────────────────────────────
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  APPLE
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  TRIAL
+  PAST_DUE
+}
+
+enum Feature {
+  TEXT_GENERATION
+  IMAGE_GENERATION
+}
+
+enum AnalyticsEventType {
+  USER_REGISTERED
+  USER_LOGIN
+  AI_REQUEST
+  AI_REQUEST_FAILED
+  LIMIT_HIT
+  PLAN_UPGRADED
+  PLAN_DOWNGRADED
+  SUBSCRIPTION_CANCELLED
+  SUBSCRIPTION_RENEWED
+}
+
+// ─── MODELS ──────────────────────────────────────────────
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  passwordHash String?
+  displayName  String?
+  avatarUrl    String?
+  provider     AuthProvider @default(LOCAL)
+  providerId   String?
+  isVerified   Boolean      @default(false)
+  isActive     Boolean      @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  refreshTokens      RefreshToken[]
+  emailVerifications EmailVerification[]
+  passwordResets     PasswordReset[]
+  subscription       Subscription?
+  usageLogs          UsageLog[]
+  analyticsEvents    AnalyticsEvent[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model EmailVerification {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("email_verifications")
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan               Plan               @default(FREE)
+  status             SubscriptionStatus @default(ACTIVE)
+  externalId         String?
+  store              String?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  trialEndsAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@map("subscriptions")
+}
+
+model PlanLimit {
+  id                  String @id @default(cuid())
+  plan                Plan   @unique
+  dailyTextRequests   Int
+  dailyImageRequests  Int
+  maxTokensPerRequest Int
+  imageResolution     String @default("1024x1024")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("plan_limits")
+}
+
+model UsageLog {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feature        Feature
+  tokensUsed     Int      @default(0)
+  promptLength   Int      @default(0)
+  responseLength Int      @default(0)
+  modelUsed      String?
+  latencyMs      Int?
+  costUsd        Decimal? @db.Decimal(10, 6)
+  success        Boolean  @default(true)
+  errorCode      String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, feature, createdAt])
+  @@map("usage_logs")
+}
+
+model AnalyticsEvent {
+  id         String             @id @default(cuid())
+  userId     String?
+  user       User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  eventType  AnalyticsEventType
+  properties Json?
+  platform   String?
+  appVersion String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime           @default(now())
+
+  @@index([userId])
+  @@index([eventType, createdAt])
+  @@map("analytics_events")
+}
