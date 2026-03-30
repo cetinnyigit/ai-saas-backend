@@ -6,9 +6,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AuthProvider, Plan } from '../../../generated/prisma';
+import { AuthProvider, Plan } from '@prisma/client';
 import { RegisterDto, LoginDto } from './dto';
 
 interface TokenPayload {
@@ -16,7 +15,7 @@ interface TokenPayload {
   email: string;
 }
 
-interface AuthTokens {
+export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
 }
@@ -187,14 +186,17 @@ export class AuthService {
   }
 
   private async generateTokens(payload: TokenPayload): Promise<AuthTokens> {
+    const accessExpiresIn = this.configService.get<string>('jwt.accessExpiresIn')!;
+    const refreshExpiresIn = this.configService.get<string>('jwt.refreshExpiresIn')!;
+
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.get<string>('jwt.accessSecret'),
-        expiresIn: this.configService.get<string>('jwt.accessExpiresIn'),
+      this.jwtService.signAsync(payload as any, {
+        secret: this.configService.get<string>('jwt.accessSecret')!,
+        expiresIn: accessExpiresIn as any,
       }),
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.get<string>('jwt.refreshSecret'),
-        expiresIn: this.configService.get<string>('jwt.refreshExpiresIn'),
+      this.jwtService.signAsync(payload as any, {
+        secret: this.configService.get<string>('jwt.refreshSecret')!,
+        expiresIn: refreshExpiresIn as any,
       }),
     ]);
 

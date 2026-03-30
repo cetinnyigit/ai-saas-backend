@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy } from 'passport-apple';
-import { AuthProvider } from '../../../../generated/prisma';
+import { AuthProvider } from '@prisma/client';
 import { AuthService } from '../auth.service';
 
 @Injectable()
